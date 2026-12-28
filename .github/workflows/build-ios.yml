@@ -83,7 +83,7 @@ jobs:
       - name: Upload iOS Build
         uses: actions/upload-artifact@v4
         with:
-          name: ayadati-ios-simulator
+          name: Ayadati-iOS-Simulator
           path: build/ios/Build/Products/Debug-iphonesimulator/App.app
           if-no-files-found: error
           
