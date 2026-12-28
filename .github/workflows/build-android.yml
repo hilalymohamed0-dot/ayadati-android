@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Ayadati APK
+    name: Build Ayadati Signed Release
     runs-on: ubuntu-latest
 
     steps:
@@ -53,16 +53,13 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           path = Path("www/index.html")
           content = path.read_text(encoding="utf-8")
           lines = content.splitlines()
-
           filtered = [
               line for line in lines
               if not ("serviceWorker" in line and "register(" in line)
           ]
-
           path.write_text("\n".join(filtered) + "\n", encoding="utf-8")
           PY
 
@@ -76,7 +73,22 @@ jobs:
           test -f www/manifest.json
           test -f www/icon-192.png
           test -f www/icon-512.png
-          echo "All required files verified."
+          test -f signing/ayadati-release.jks.enc
+          echo "Required files verified."
+
+      - name: Decrypt signing key
+        env:
+          ENCRYPTION_PASSWORD: ${{ secrets.AYADATI_ENCRYPTION_PASSWORD }}
+        run: |
+          set -e
+          test -n "$ENCRYPTION_PASSWORD"
+          openssl enc -d -aes-256-cbc -pbkdf2 \
+            -iter 200000 \
+            -pass env:ENCRYPTION_PASSWORD \
+            -in signing/ayadati-release.jks.enc \
+            -out ayadati-release.jks
+          mkdir -p android-key
+          mv ayadati-release.jks android-key/ayadati-release.jks
 
       - name: Install dependencies
         run: npm install
@@ -87,17 +99,53 @@ jobs:
       - name: Synchronize Capacitor
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Configure release signing
+        env:
+          AYADATI_KEY_PASSWORD: ${{ secrets.AYADATI_KEY_PASSWORD }}
+        run: |
+          set -e
+          test -n "$AYADATI_KEY_PASSWORD"
+          mkdir -p android/app
+          cp android-key/ayadati-release.jks android/app/ayadati-release.jks
+
+          cat >> android/app/build.gradle <<'EOF'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("ayadati-release.jks")
+                      storePassword System.getenv("AYADATI_KEY_PASSWORD")
+                      keyAlias "ayadati"
+                      keyPassword System.getenv("AYADATI_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          EOF
+
+      - name: Build signed release APK
+        env:
+          AYADATI_KEY_PASSWORD: ${{ secrets.AYADATI_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Remove temporary signing files
+        if: always()
+        run: |
+          rm -f android/app/ayadati-release.jks
+          rm -rf android-key
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v7
         with:
-          name: ayadati-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ayadati-android-release
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
           
