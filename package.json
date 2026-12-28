@@ -3,14 +3,15 @@
   "name": "ayadati-android",
   "version": "1.0.0",
   "private": true,
-  "description": "Ayadati Clinic Android application",
+  "description": "Ayadati Clinic Android and iOS application",
   "scripts": {
     "build": "echo Web files are prepared by GitHub Actions",
-    "cap:sync": "cap sync android"
+    "cap:sync": "cap sync"
   },
   "dependencies": {
     "@capacitor/core": "8.7.2",
-    "@capacitor/android": "8.7.2"
+    "@capacitor/android": "8.7.2",
+    "@capacitor/ios": "8.7.2"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.2"
