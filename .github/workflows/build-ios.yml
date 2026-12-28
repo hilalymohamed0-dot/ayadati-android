@@ -9,24 +9,24 @@ permissions:
 
 jobs:
   build:
+    name: Build Ayadati iOS Simulator
     runs-on: macos-latest
 
     steps:
       - name: Checkout Android and iOS Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download Latest Ayadati Web App
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: hilalymohamed0-dot/ayadati-clinic-public
           ref: main
           path: source
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
 
       - name: Prepare Web App
         shell: bash
@@ -57,8 +57,21 @@ jobs:
               )
           ]
 
-          p.write_text("\n".join(lines), encoding="utf-8")
+          p.write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY
+
+      - name: Verify Required Files
+        run: |
+          test -f www/index.html
+          test -f www/extras.js
+          test -f www/pro.js
+          test -f www/sync.js
+          test -f www/drugs.js
+          test -f www/manifest.json
+          test -f www/icon-192.png
+          test -f www/icon-512.png
+          test -f capacitor.config.json
+          echo "All required files verified."
 
       - name: Install Dependencies
         run: npm install
@@ -81,9 +94,9 @@ jobs:
             build
 
       - name: Upload iOS Build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Ayadati-iOS-Simulator
           path: build/ios/Build/Products/Debug-iphonesimulator/App.app
           if-no-files-found: error
-          
+          retention-days: 14
