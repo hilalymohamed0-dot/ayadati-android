@@ -40,29 +40,28 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Platform
-        run: sdkmanager "platforms;android-37"
+      - name: Install Android API 36
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Prepare application files
         run: |
           mkdir -p www
           find source -maxdepth 1 -type f -exec cp {} www/ \;
 
-      - name: Disable Service Worker in Android build
+      - name: Disable Service Workers in Android copy
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           path = Path("www/index.html")
           content = path.read_text(encoding="utf-8")
-
           lines = content.splitlines()
-          filtered = []
 
-          for line in lines:
-              if "serviceWorker" in line and "register(" in line:
-                  continue
-              filtered.append(line)
+          filtered = [
+              line for line in lines
+              if not ("serviceWorker" in line and "register(" in line)
+          ]
 
           path.write_text("\n".join(filtered) + "\n", encoding="utf-8")
           PY
@@ -77,9 +76,9 @@ jobs:
           test -f www/manifest.json
           test -f www/icon-192.png
           test -f www/icon-512.png
-          echo "All required Ayadati files are present."
+          echo "All required files verified."
 
-      - name: Install Capacitor dependencies
+      - name: Install dependencies
         run: npm install
 
       - name: Create Android project
