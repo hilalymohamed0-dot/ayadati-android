@@ -1,0 +1,64 @@
+
+name: Create Ayadati Release Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-key:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Generate and encrypt signing key
+        env:
+          KEY_PASSWORD: ${{ secrets.AYADATI_KEY_PASSWORD }}
+          ENCRYPTION_PASSWORD: ${{ secrets.AYADATI_ENCRYPTION_PASSWORD }}
+        run: |
+          set -e
+
+          test -n "$KEY_PASSWORD" || {
+            echo "Missing key password secret"
+            exit 1
+          }
+
+          test -n "$ENCRYPTION_PASSWORD" || {
+            echo "Missing encryption password secret"
+            exit 1
+          }
+
+          mkdir -p signing
+
+          keytool -genkeypair -v \
+            -keystore ayadati-release.jks \
+            -storepass "$KEY_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias ayadati \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Ayadati Clinic, OU=Mobile, O=Ayadati, L=Damascus, ST=Damascus, C=SY"
+
+          openssl enc -aes-256-cbc -salt -pbkdf2 \
+            -iter 200000 \
+            -pass env:ENCRYPTION_PASSWORD \
+            -in ayadati-release.jks \
+            -out signing/ayadati-release.jks.enc
+
+          rm -f ayadati-release.jks
+
+      - name: Upload encrypted signing key
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayadati-encrypted-signing-key
+          path: signing/ayadati-release.jks.enc
+          retention-days: 14
+          
