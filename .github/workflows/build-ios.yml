@@ -1,0 +1,89 @@
+
+name: Build Ayadati for iOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Android and iOS Repository
+        uses: actions/checkout@v4
+
+      - name: Download Latest Ayadati Web App
+        uses: actions/checkout@v4
+        with:
+          repository: hilalymohamed0-dot/ayadati-clinic-public
+          ref: main
+          path: source
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Prepare Web App
+        shell: bash
+        run: |
+          mkdir -p www
+
+          cp source/index.html www/
+          cp source/extras.js www/
+          cp source/pro.js www/
+          cp source/sync.js www/
+          cp source/drugs.js www/
+          cp source/manifest.json www/
+          cp source/icon-192.png www/
+          cp source/icon-512.png www/
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("www/index.html")
+          content = p.read_text(encoding="utf-8")
+
+          lines = content.splitlines()
+          lines = [
+              line for line in lines
+              if not (
+                  "serviceWorker" in line
+                  and ".register(" in line
+              )
+          ]
+
+          p.write_text("\n".join(lines), encoding="utf-8")
+          PY
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Add iOS Platform
+        run: npx cap add ios
+
+      - name: Sync iOS Project
+        run: npx cap sync ios
+
+      - name: Build iOS Simulator App
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload iOS Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ayadati-ios-simulator
+          path: build/ios/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
+          
