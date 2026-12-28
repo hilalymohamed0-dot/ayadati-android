@@ -107,9 +107,7 @@ jobs:
           test -n "$AYADATI_KEY_PASSWORD"
           mkdir -p android/app
           cp android-key/ayadati-release.jks android/app/ayadati-release.jks
-
           cat >> android/app/build.gradle <<'EOF'
-
           android {
               signingConfigs {
                   release {
@@ -135,6 +133,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
+      - name: Verify release APK signature
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
       - name: Remove temporary signing files
         if: always()
         run: |
@@ -148,4 +152,3 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
-          
