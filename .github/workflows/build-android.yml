@@ -12,13 +12,14 @@ permissions:
 
 jobs:
   build:
+    name: Build Ayadati APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Android repository
         uses: actions/checkout@v4
 
-      - name: Checkout Ayadati web app
+      - name: Checkout Ayadati web application
         uses: actions/checkout@v4
         with:
           repository: hilalymohamed0-dot/ayadati-clinic-public
@@ -34,58 +35,64 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK 37
-        run: |
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Install Android SDK Platform
+        run: sdkmanager "platforms;android-37"
 
-      - name: Prepare web files
+      - name: Prepare application files
         run: |
           mkdir -p www
-          cp source/index.html www/
-          cp source/extras.js www/
-          cp source/pro.js www/
-          cp source/sync.js www/
-          cp source/drugs.js www/
-          cp source/manifest.json www/
-          cp source/icon-192.png www/
-          cp source/icon-512.png www/
+          find source -maxdepth 1 -type f -exec cp {} www/ \;
 
-      - name: Disable web service workers in Android copy
+      - name: Disable Service Worker in Android build
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("www/index.html")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace(
-              "if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');",
-              ""
-          )
-          s = s.replace(
-              "if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js', {scope: './'}).catch(()=>{});",
-              ""
-          )
-          p.write_text(s, encoding="utf-8")
+
+          path = Path("www/index.html")
+          content = path.read_text(encoding="utf-8")
+
+          lines = content.splitlines()
+          filtered = []
+
+          for line in lines:
+              if "serviceWorker" in line and "register(" in line:
+                  continue
+              filtered.append(line)
+
+          path.write_text("\n".join(filtered) + "\n", encoding="utf-8")
           PY
 
-      - name: Install dependencies
+      - name: Verify required files
+        run: |
+          test -f www/index.html
+          test -f www/extras.js
+          test -f www/pro.js
+          test -f www/sync.js
+          test -f www/drugs.js
+          test -f www/manifest.json
+          test -f www/icon-192.png
+          test -f www/icon-512.png
+          echo "All required Ayadati files are present."
+
+      - name: Install Capacitor dependencies
         run: npm install
 
       - name: Create Android project
         run: npx cap add android
 
-      - name: Sync Capacitor
+      - name: Synchronize Capacitor
         run: npx cap sync android
 
       - name: Build debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -93,4 +100,5 @@ jobs:
           name: ayadati-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
           
